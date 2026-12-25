@@ -1,94 +1,28 @@
-PGAssist AI
+# PGAssist AI
 Speak. Track. Collect. Manage.
 
-PGAssist AI is a voice-powered hostel and paying guest (PG) financial management platform that simplifies rent collection, expense tracking and financial accounting. It was inspired by a conversation with a hostel owner who identified repetitive rent reminders and manual financial record-keeping as everyday challenges.
-Key Features
-- Voice accounting: Record payments and multiple expenses using English voice commands or typed input. Review extracted transactions and totals before saving.
-- Financial dashboard: Automatically track rent collected, pending dues, expenses and remaining monthly balance.
-- Smart UPI payments: Display the owner's QR code, support UPI payment intent and Razorpay checkout integration.
-- Payment verification: Verify gateway payments on the server, prevent duplicate records and update outstanding dues. Static QR payments require independent owner verification.
-- Student portal: View rent dues, make full or partial payments, submit payment proof and download text receipts.
-- Rent reminders: Generate reminder records and message previews, and cancel pending reminders after full payment.
-- Student management: Register students, assign beds and configure monthly rent and due dates.
-- Reports and security: CSV exports, audit logs, role-based access and payment signature verification.
-- Responsive interface: Light/dark themes, CSS 3D illustrations and animated voice controls.
-How It Works
-1. The owner registers students and configures rent amounts and due dates.
-2. PGAssist AI generates rent dues and reminder records.
-3. Students pay online or submit payment proof for verification.
-4. Confirmed payments update outstanding rent and financial records.
-5. The owner records expenses through voice commands or manual input.
-6. The dashboard recalculates the monthly remaining amount.
-Voice Accounting Example
-Say or type: Spent three thousand on vegetables, 1200 on gas and 800 on cleaning.
-Expense	Amount
-Vegetables	₹3,000
-Gas	₹1,200
-Cleaning	₹800
-Total	₹5,000
-Review the extracted transactions and projected balance, then confirm. The batch is saved atomically, and repeat confirmation cannot duplicate it. The assistant displays and can speak the updated financial summary.
+Runnable single-hostel MVP: FastAPI, SQLite, responsive HTML/CSS/JavaScript, CSS 3D illustrations. No Node build required.
 
-Remaining monthly amount = Recorded income − Expenses − Gateway fees. This is recorded monthly net cash flow, not a verified bank balance.
-Technology Stack
-Layer	Technology
-Frontend	HTML, CSS, JavaScript
-Backend	Python, FastAPI, Uvicorn
-Database	SQLite (integer paise for money)
-Voice	Browser Speech Recognition and Speech Synthesis
-NLP	Rule-based English transaction extraction
-Payments	Razorpay, UPI, signed webhooks
-Testing	Pytest, HTTPX
-Installation and Setup (macOS)
-Requires Python 3.10 or later. No Node.js build is required.
+## macOS quick start
+Extract the zip, open Terminal in the project directory, then run `bash start.sh`. Open http://127.0.0.1:8000. Python 3.10+ is required. The script creates a virtual environment, installs requirements, copies `.env.example` if needed, and launches the server. Stop with Ctrl+C.
 
-Extract the project ZIP, open the project folder in Terminal or VS Code, and run:
-chmod +x start.sh
-bash start.sh
-The script creates a virtual environment, installs dependencies, initializes the environment configuration and launches the server.
+Demo accounts: `owner` / `demo1234`; `student` / `demo1234`. The demo student starts with a ₹6,500 unpaid rent invoice. All 30 residents and transactions are synthetic. Try a partial payment and full payment, then log in as owner to check the dashboard and reminder cancellation. Upload a QR in Payment settings; upload payment proof from the student account and independently verify before approving.
 
-Open http://127.0.0.1:8000.
+## Live gateway setup (not end-to-end tested)
+Use a **new, separate database**; never reuse demo records or passwords. Set `PG_DB` to a new file, `PAYMENT_MODE=live`, a strong `OWNER_PASSWORD`, `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and `RAZORPAY_WEBHOOK_SECRET` in `.env`. Set up a merchant account and payment capture in Razorpay, initially using its test credentials. Deploy behind HTTPS and configure the provider webhook to `/api/webhook` for `payment.captured`, `payment.failed`, `refund.processed`. Create students and their login credentials through the owner portal. Checkout is opened via Razorpay Standard Checkout; server verifies checkout signatures and fetches captured payments, or receives signed webhook events. Database uses integer paise, unique references and serialized transactions. Do not expose localhost to the internet without production hardening.
 
-API documentation: http://127.0.0.1:8000/docs.
+Official docs: https://razorpay.com/docs/payments/payment-gateway/web-integration/standard/integration-steps and https://razorpay.com/docs/webhooks/
 
-Stop the server with Ctrl+C.
-Local Demo Accounts
-Role	Username	Password
-Owner	owner	demo1234
-Student	student	demo1234
-The demo includes 30 synthetic students. The demo student starts with ₹6,500 outstanding rent. These credentials are for local demonstration only.
-Project Structure
-PGAssist-AI/
-├── app.py
-├── requirements.txt
-├── start.sh
-├── .env.example
-├── .gitignore
-├── static/
-│   ├── index.html
-│   ├── style.css
-│   └── app.js
-├── tests/
-│   └── test_app.py
-└── README.md
-Payment Configuration
-Demo mode does not require merchant credentials. For gateway integration, configure a fresh database and strong owner password in .env, alongside the following settings:
-PAYMENT_MODE=live
-PG_DB=live.db
-OWNER_PASSWORD=replace_with_a_strong_password
-RAZORPAY_KEY_ID=your_key_id
-RAZORPAY_KEY_SECRET=your_key_secret
-RAZORPAY_WEBHOOK_SECRET=your_webhook_secret
-Start with provider test credentials. Configure the HTTPS webhook endpoint /api/webhook for payment.captured, payment.failed and refund.processed. Never commit .env, credentials or real student records to GitHub. Live payments require end-to-end verification and production security hardening before use.
+Static owner QR/UPI intent is not automatic verification. Owner must compare payment amount and UTR against actual bank credits before approving. Gateway refunds update net paid amounts; gateway fees are stored when supplied by the provider. Live merchant onboarding, actual settlements and dynamic gateway QR creation are not implemented/tested. Existing pending checkout orders can be retried for the same amount. Contact owner for mismatches; production needs a reconciliation workflow for competing payment channels and overpayments.
 
-See Razorpay integration documentation and webhook documentation.
-Running Tests
-source .venv/bin/activate
-python -m pip install pytest httpx
-PYTHONPATH=. pytest -q
-Tests cover payment processing, access control, signed webhooks and voice-accounting calculations. Back up existing SQLite databases before upgrading.
-Current Limitations and Future Enhancements
-This is a single-hostel MVP, not a production-certified financial product. Live payment settlement and browser voice behavior have not been tested end to end. Automatic WhatsApp/SMS delivery is not implemented; reminders currently support previews and manual sharing. An uploaded static QR code cannot automatically verify receipt of money. The current transaction parser supports English, including common number words, rather than an LLM or full multilingual understanding.
+## Implemented features
+Owner and student login and role access, student creation, unique beds, monthly invoices (created on startup/data access), full/partial payments, QR upload, UPI intent, screenshot/UTR verification, local demo checkout including failed attempts, signed Razorpay webhook and checkout verification, refund event handling, receipt downloads (text), expense logging, monthly metrics, CSV report, audit trail, reminder preview and manual copy. Voice transcription uses browser speech recognition with typed fallback; transaction extraction uses English numeric rule patterns, not an LLM. Browser language selection is available, but Telugu/Hindi semantic extraction is not implemented. Voice questions return a general database summary. Dashboard refreshes periodically. Reminder records are generated on application access; no background messaging service is running.
 
-Future enhancements include Telugu and Hindi transaction parsing, automated messaging, dynamic merchant QR codes, OCR, financial forecasting, PostgreSQL support, multi-hostel management and advanced reports.
-Project Vision
-Make hostel financial management simpler, more transparent and accessible through voice-first accounting and reliable automation.
+## Tests
+`python -m pip install pytest httpx` then `PYTHONPATH=. pytest -q`. API docs at http://127.0.0.1:8000/docs.
+
+## Limitations / next phase
+This is a local MVP, not a production-certified payment product. No original source archive was provided; built from the specification. Actual WhatsApp/SMS delivery, secure per-invoice public payment links, dynamic merchant QR, Cashfree, settlement reconciliation, OCR, PDF/XLSX reports, full resident editing/check-out, 3D room editor, forecasting, budgets, PostgreSQL migrations, multi-tenant isolation, production rate limiting, and comprehensive security review remain future work. Manual voice payments should only be recorded for independently verified money not already captured by the gateway. Static QR is displayed but cannot independently confirm payment. Use a fresh database for live/test provider deployment. Do not publish demo credentials or real student data. No browser-based visual or live gateway end-to-end testing was performed.
+
+### Updated voice accounting
+Analyze a command, review the extracted total and projected remaining monthly balance, then confirm. The whole batch saves atomically; repeat confirmation cannot duplicate it. After saving, the assistant displays and optionally speaks the updated totals. English numeric and common number-word commands are supported. Remaining amount is monthly recorded receipts minus expenses and gateway fees, not a verified bank balance. Existing SQLite databases are migrated automatically on startup; back up your database before replacing the source files.
