@@ -237,7 +237,7 @@ def normalize_numbers(t):
  t=re.sub(r'(?<!\w)(\d+(?:\.\d+)?)\s*(k|thousand|lakhs?|crores?)(?!\w)',lambda m:format(Decimal(m[1])*{'k':1000,**SCALES}[m[2]],'f'),t)
  t=re.sub(pattern,convert,t)
  return t
-CATEGORIES={'vegetable':'Groceries','grocer':'Groceries','rice':'Groceries','milk':'Groceries','food':'Groceries','gas':'Gas','electricity':'Electricity','current bill':'Electricity','cleaning':'Cleaning','salar':'Staff salaries','water':'Water','internet':'Internet','wifi':'Internet','maintenance':'Maintenance','repair':'Maintenance','building rent':'Building rent','furniture':'Furniture'}
+CATEGORIES={'vegetable':'Groceries','grocer':'Groceries','rice':'Groceries','milk':'Groceries','food':'Groceries','chicken':'Groceries','mutton':'Groceries','meat':'Groceries','fish':'Groceries','egg':'Groceries','bread':'Groceries','fruit':'Groceries','dal':'Groceries','gas':'Gas','electricity':'Electricity','current bill':'Electricity','cleaning':'Cleaning','salar':'Staff salaries','water':'Water','internet':'Internet','wifi':'Internet','maintenance':'Maintenance','repair':'Maintenance','building rent':'Building rent','furniture':'Furniture'}
 def summary_text(f):
  return f"Monthly income ₹{f['receipts']/100:,.2f}; total expenses ₹{f['expenses']/100:,.2f}; gateway fees ₹{f['fees']/100:,.2f}; remaining amount ₹{f['remaining']/100:,.2f}; pending rent ₹{f['pending']/100:,.2f}."
 @app.post('/api/voice')
@@ -263,12 +263,12 @@ def voice(x:dict,u=Depends(owner)):
    payload={'kind':'payment','due_id':r['id'],'name':r['name'],'amount':amounts[0].replace(',',''),'method':'UPI' if 'upi' in low else 'bank transfer' if 'bank' in low else 'cash','student_remaining':d['amount']-d['paid']-amt}; delta=amt
   else:
    if ('rent' in low or 'paid' in low or 'received' in low or 'collected' in low) and not any(k in low for k in ['spent','expense','bought','cost','purchase']) and not any(k in low for k in CATEGORIES):raise HTTPException(400,'Student not found or payment unclear. Specify the registered student name and amount.')
-   if not any(k in low for k in ['spent','expense','cost','bought','paid','purchase','on','for']):raise HTTPException(400,'Say a student rent payment or an expense with an amount')
+   if not any(k in low for k in ['spent','expense','cost','bought','paid','purchase','on','for']) and not any(k in low for k in CATEGORIES):raise HTTPException(400,'Say a student rent payment or an expense with an amount')
    items=[]
    for part in re.split(r'\band\b|;|,(?=\s)',low):
     a=re.findall(NUM_PATTERN,part); cat=next((v for k,v in CATEGORIES.items() if k in part),None)
     if not a and not part.strip():continue
-    if len(a)!=1 or (not cat and not any(k in part for k in ['spent','expense','paid','bought','cost','purchase'])):raise HTTPException(400,'Could not analyze every expense. Use one amount and category per item, separated by “and”.')
+    if len(a)!=1 or (not cat and not re.search(r'\b(?:spent|expenses?|paid|bought|cost|purchase[d]?|on|for)\b',part)) or re.search(r'(?<!\w)-\s*\d',part):raise HTTPException(400,'Could not analyze every expense. Use one amount and category per item, separated by “and”.')
     money(a[0].replace(',',''));items.append({'category':cat or 'Other expenses','amount':a[0].replace(',',''),'note':part.strip()})
    if not items:raise HTTPException(400,'No transactions found')
    payload={'kind':'expenses','items':items};delta=-sum(money(i['amount']) for i in items)
